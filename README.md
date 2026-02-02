@@ -69,6 +69,17 @@ Using Lazy:
 
 Create an `AGENT.md` file in your project root with coding guidelines. It will be automatically included in prompts when editing files under that directory.
 
+**Tip for large codebases with many contributors:** If you can't commit `AGENT.md` to the repo, place it in a parent directory outside the git root. The plugin crawls up from the current file looking for `AGENT.md`, so if you open nvim from that parent directory, it will always find it:
+
+```
+~/work/
+├── AGENT.md        # Your guidelines (not in the repo)
+└── large-project/  # Git repo
+    └── src/
+```
+
+Open nvim from `~/work/` and `AGENT.md` will be included for all files in `large-project/`.
+
 ## Credits
 
 Original plugin by [ThePrimeagen](https://github.com/ThePrimeagen/99)
