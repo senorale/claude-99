@@ -27,7 +27,14 @@ end
 --- @class _99.Providers.BaseProvider
 --- @field _build_command fun(self: _99.Providers.BaseProvider, query: string, request: _99.Request): string[]
 --- @field _get_provider_name fun(self: _99.Providers.BaseProvider): string
+--- @field _use_stdin fun(self: _99.Providers.BaseProvider): boolean
 local BaseProvider = {}
+
+--- Override in providers that support stdin
+--- @return boolean
+function BaseProvider:_use_stdin()
+  return false
+end
 
 --- @param request _99.Request
 function BaseProvider:_retrieve_response(request)
@@ -69,11 +76,9 @@ function BaseProvider:make_request(query, request, observer)
   local command = self:_build_command(query, request)
   logger:debug("make_request", "command", command)
 
-  local proc = vim.system(
-    command,
-    {
-      text = true,
-      stdout = vim.schedule_wrap(function(err, data)
+  local opts = {
+    text = true,
+    stdout = vim.schedule_wrap(function(err, data)
         logger:debug("stdout", "data", data)
         if request:is_cancelled() then
           once_complete("cancelled", "")
@@ -99,7 +104,15 @@ function BaseProvider:make_request(query, request, observer)
           observer.on_stderr(data)
         end
       end),
-    },
+    }
+
+  if self:_use_stdin() then
+    opts.stdin = query
+  end
+
+  local proc = vim.system(
+    command,
+    opts,
     vim.schedule_wrap(function(obj)
       if request:is_cancelled() then
         once_complete("cancelled", "")
@@ -161,14 +174,23 @@ local ClaudeCodeProvider = setmetatable({}, { __index = BaseProvider })
 --- @param request _99.Request
 --- @return string[]
 function ClaudeCodeProvider._build_command(_, query, request)
+  -- query is passed via stdin, not as CLI argument
+  _ = query
   return {
     "claude",
-    "--dangerously-skip-permissions",
+    "--print",
     "--model",
     request.context.model,
-    "--print",
-    query,
+    "--permission-mode",
+    "dontAsk",
+    "--allowed-tools",
+    "Write",
   }
+end
+
+--- @return boolean
+function ClaudeCodeProvider:_use_stdin()
+  return true
 end
 
 --- @return string

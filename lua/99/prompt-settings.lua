@@ -1,8 +1,35 @@
+local CONTEXT_LINES = 100 -- lines before and after selection
+
 ---@param buffer number
+---@param range _99.Range?
 ---@return string
-local function get_file_contents(buffer)
-  local lines = vim.api.nvim_buf_get_lines(buffer, 0, -1, false)
-  return table.concat(lines, "\n")
+local function get_file_contents(buffer, range)
+  local total_lines = vim.api.nvim_buf_line_count(buffer)
+
+  if not range then
+    local lines = vim.api.nvim_buf_get_lines(buffer, 0, -1, false)
+    return table.concat(lines, "\n")
+  end
+
+  local start_row = range.start.row
+  local end_row = range.end_.row
+
+  local context_start = math.max(0, start_row - CONTEXT_LINES)
+  local context_end = math.min(total_lines, end_row + CONTEXT_LINES)
+
+  local lines = vim.api.nvim_buf_get_lines(buffer, context_start, context_end, false)
+
+  local prefix = ""
+  if context_start > 0 then
+    prefix = string.format("... (lines 1-%d omitted)\n", context_start)
+  end
+
+  local suffix = ""
+  if context_end < total_lines then
+    suffix = string.format("\n... (lines %d-%d omitted)", context_end + 1, total_lines)
+  end
+
+  return prefix .. table.concat(lines, "\n") .. suffix
 end
 
 --- @class _99.Prompts.SpecificOperations
@@ -92,7 +119,7 @@ consider the context of the selection and what you are suppose to be implementin
 ]],
       range:to_string(),
       range:to_text(),
-      get_file_contents(range.buffer)
+      get_file_contents(range.buffer, range)
     )
   end,
   -- luacheck: ignore 631
